@@ -209,7 +209,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric
 <script>if(!window.THREE)document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script>
 'use strict';
-const VERSION='版本 2026.12.25 10:06',KEY='rgcrail-v1';
+const VERSION='版本 2026.12.26 07:36',KEY='rgcrail-v1';
 const $=id=>document.getElementById(id);
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,ss=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
@@ -347,6 +347,8 @@ function loadPath(r,peek){
  // 高度：車站是平的，站和站之間慢慢變陡再變平
  if(r.cl){const H=o.st.map(q=>(q.alt-r.st[0].alt)/sc),rm=u=>{const e=.12,m=1/(1-e);return u<=0?0:u>=1?1:u<e?m*u*u/(2*e):u>1-e?1-m*(1-u)*(1-u)/(2*e):m*(u-e/2);};
   for(let i=0;i<n;i++){const s=i*DS;let y=H[H.length-1];for(let j=0;j<o.st.length-1;j++){const a=o.st[j].s+26,b=o.st[j+1].s-pl-14;if(s<=a){y=H[j];break;}if(s<b){y=lerp(H[j],H[j+1],rm((s-a)/(b-a)));break;}}Y[i]=y;}}
+ // 坡度：前後 20 公尺取平均再連續內插，鏡頭和車身才不會每 2 公尺跳一下
+ const SL=o.SL=new Float32Array(n);if(r.cl)for(let i=0;i<n;i++){let a=0,w=0;for(let j=-10;j<10;j++){const p=i+j;if(p<0||p+1>=n)continue;const k=10-Math.abs(j+.5);a+=k*(Y[p+1]-Y[p]);w+=k;}SL[i]=a/w/DS;}
  o.ev=o.st.filter(s=>s.ev).map(s=>({s:s.s,k:s.ev,a:s.s-pl-85,b:s.s-pl-15,c:s.s+32,d:s.s+100}));
  const rd=k=>Math.round(kmS(k)/10)*10;
  o.zones=r.z.map(z=>[rd(z[0]),z[1],z[2]]);o.tun=r.tn.map(t=>[Math.max(-40,rd(t[0])),rd(t[1]),t[2]||0]);o.br=(r.br||[]).map(t=>[rd(t[0]),Math.max(rd(t[0])+30,rd(t[1]))]);
@@ -357,7 +359,7 @@ function loadPath(r,peek){
  (r.slow||[]).forEach(t=>o.lims.push([kmS(t[0]),kmS(t[1]),t[2],1]));
  o.reds=(r.red||[]).map(q=>({s:o.st[q[0]].s+q[1],state:0}));return o;
 }
-function pose(s,lat){const P=R,f=clamp(s/DS,0,P.n-1.001),i=f|0,u=f-i,th=lerp(P.TH[i],P.TH[i+1],u);let x=lerp(P.X[i],P.X[i+1],u),z=lerp(P.Z[i],P.Z[i+1],u);if(s<0){x+=Math.sin(th)*-s;z+=Math.cos(th)*-s;}lat=lat||0;return{x:x+Math.cos(th)*lat,y:lerp(P.Y[i],P.Y[i+1],u),z:z-Math.sin(th)*lat,th,sl:(P.Y[i+1]-P.Y[i])/DS};}
+function pose(s,lat){const P=R,f=clamp(s/DS,0,P.n-1.001),i=f|0,u=f-i,th=lerp(P.TH[i],P.TH[i+1],u);let x=lerp(P.X[i],P.X[i+1],u),z=lerp(P.Z[i],P.Z[i+1],u);if(s<0){x+=Math.sin(th)*-s;z+=Math.cos(th)*-s;}lat=lat||0;return{x:x+Math.cos(th)*lat,y:lerp(P.Y[i],P.Y[i+1],u),z:z-Math.sin(th)*lat,th,sl:lerp(P.SL[i],P.SL[i+1],u)};}
 const evShape=(e,s)=>s<=e.a||s>=e.d?0:s<e.b?ss((s-e.a)/(e.b-e.a)):s<=e.c?1:1-ss((s-e.c)/(e.d-e.c));
 function myLat(s){let l=0;for(const e of R.ev)if(e.k==='over')l-=9.6*evShape(e,s);return l;}
 function loopLat(s){let l=0;for(const e of R.ev)if(e.k==='meet')l+=4.4*evShape(e,s);return l;}
@@ -962,9 +964,9 @@ function handle(){const c=cx,g=G,{x,y0,y1}=LY.h,st=(y1-y0)/7;c.fillStyle='rgba(1
 let last=0,homeS=0,homeT=null,worldT=0;
 const setCam=(x,y,z,yaw,pit)=>{camera.position.set(x,y,z);camera.rotation.set(pit||0,yaw||0,0);};
 function worldAnim(dt){worldT+=dt;const cp=camera.position;sky.position.copy(cp);ring.position.set(cp.x,cp.y-60,cp.z);seaM.position.x=cp.x;seaM.position.z=cp.z;const sd=scene.userData.sd;sunSpr.position.copy(cp).addScaledVector(sd,2900);sunL.position.copy(cp).addScaledVector(sd,300);sunL.target.position.copy(cp);const s=G?G.pos:$('dexv').classList.contains('on')?dexS:homeS;for(const d of DYN)if(Math.abs(d.s-s)<(d.r||600))d.f(worldT);}
-function renderRun(dt){const g=G,l=myLat(g.pos),p=pose(g.pos,l),dl=(myLat(g.pos+3)-myLat(g.pos-3))/6,sh=g.v*.00008+g.shake*.004;g.look+=(LK.a-g.look)*Math.min(1,dt*7);g.lookP+=(LK.b-g.lookP)*Math.min(1,dt*7);
- const ext=g.ext=g.view>0&&!tunAt(g.pos+(g.view>1?44:14))&&!tunAt(g.pos-(g.view>1?14:44));g.own.g.visible=ext;if(ext){g.own.s=g.pos;placeTrain(g.own);const fr=g.view===2,q0=fr?g.pos+22:g.pos-34,LW=groundH(q0,l-11),RW=groundH(q0,l+11),ns=R.st.find(t=>g.pos>t.s-R.plat-40&&g.pos<t.s+30),want=ns?(ns.ev==='over'?(fr?.2:-.45):.45):LW>RW+2.5?-1:LW<RW-2.5?1:(g.sd||1)>0?1:-1;g.sd=g.sd==null?want:g.sd+(want-g.sd)*Math.min(1,dt*1.6);const an=(fr?Math.PI+.36*g.sd:-.27*g.sd)-g.look*1.6,ds=fr?(W>H?19:25):(W>H?25:33),q=pose(g.pos-(fr?2:7),l),A=q.th-an,X=q.x+Math.sin(A)*ds,Z=q.z+Math.cos(A)*ds,cy=pose(g.pos-(fr?-20:34)).y;setCam(X,Math.max(q.y,cy)+Math.max(2.6,(fr?(W>H?4.4:5.6):(W>H?8.4:10.5))+g.lookP*14),Z);const f=pose(g.pos-(fr?3:6),l);camera.lookAt(f.x,f.y+1.8,f.z);}
- else setCam(p.x,p.y+(g.r.tram?2.4:2.75)+Math.sin(g.t*9)*g.v*.0005,p.z,p.th-dl+g.look+(Math.random()-.5)*sh,-.045+Math.atan(p.sl)*.9+g.lookP+clamp(g.a,-2,2)*.004+(Math.random()-.5)*sh);
+function renderRun(dt){const g=G;g.as=(g.as||0)+(clamp(g.a,-2,2)-(g.as||0))*Math.min(1,dt*4);const l=myLat(g.pos),p=pose(g.pos,l),dl=(myLat(g.pos+3)-myLat(g.pos-3))/6,sh=g.v*.00008+g.shake*.004;g.look+=(LK.a-g.look)*Math.min(1,dt*7);g.lookP+=(LK.b-g.lookP)*Math.min(1,dt*7);
+ const ext=g.ext=g.view>0&&!tunAt(g.pos+(g.view>1?44:14))&&!tunAt(g.pos-(g.view>1?14:44));g.own.g.visible=ext;if(ext){g.own.s=g.pos;placeTrain(g.own);const fr=g.view===2,q0=fr?g.pos+22:g.pos-34,LW=groundH(q0,l-11),RW=groundH(q0,l+11),ns=R.st.find(t=>g.pos>t.s-R.plat-40&&g.pos<t.s+30),want=ns?(ns.ev==='over'?(fr?.2:-.45):.45):LW>RW+2.5?-1:LW<RW-2.5?1:(g.sd||1)>0?1:-1;g.sd=g.sd==null?want:g.sd+(want-g.sd)*Math.min(1,dt*1.6);const an=(fr?Math.PI+.36*g.sd:-.27*g.sd)-g.look*1.6,ds=fr?(W>H?19:25):(W>H?25:33),q=pose(g.pos-(fr?2:7),l),A=q.th-an,X=q.x+Math.sin(A)*ds,Z=q.z+Math.cos(A)*ds,cy=pose(g.pos-(fr?-20:34)).y;setCam(X,(q.y+cy+Math.sqrt((q.y-cy)**2+4))/2-1+Math.max(2.6,(fr?(W>H?4.4:5.6):(W>H?8.4:10.5))+g.lookP*14),Z);const f=pose(g.pos-(fr?3:6),l);camera.lookAt(f.x,f.y+1.8,f.z);}
+ else setCam(p.x,p.y+(g.r.tram?2.4:2.75)+Math.sin(g.t*9)*g.v*.0005,p.z,p.th-dl+g.look+(Math.random()-.5)*sh,-.045+Math.atan(p.sl)*.9+g.lookP+g.as*.004+(Math.random()-.5)*sh);
  streamChunks(g.pos,g.v>30?2:1);worldAnim(dt);const T=TOD[g.r.tod],t=tunAt(g.pos),ug=t&&t[2];hemi.intensity=lerp(T.hi*(g.r.sn?.92:1),ug?1.15:T.hi,g.tun);sunL.intensity=lerp(T.si,ug?.12:T.si*.6,g.tun);renderer.render(scene,camera);drawCab(dt);engUp(g.v,Math.max(0,g.ac),!g.paused&&!g.over,t);}
 let RAF=true;
 function frame(now){if(RAF)requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000||0);last=now;tick(dt);}
